@@ -1,0 +1,33 @@
+﻿
+@{
+    Layout = null;
+}
+
+@if (TempData["Message"] != null)
+{
+    <script>
+        alert('@Html.Raw(TempData["Message"])');
+    </script>
+}
+
+<!DOCTYPE html>
+
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>首頁</title>
+    <style>
+        .d3e a {
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>首頁</h1>
+    <div class="d3e">
+        <a href="@Url.Action("Index", "Register")" class="btn btn-primary">註冊</a>
+        <a href="@Url.Action("Index", "Login")" class="btn btn-primary">登入</a>
+        <a href="@Url.Action("Index", "Admin")" class="btn btn-primary">管理者</a>
+    </div>
+</body>
+</html>

@@ -1,0 +1,130 @@
+﻿@model prj41343131HW4.Models.users
+
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>個人資料</title>
+</head>
+<body>
+    @using (Html.BeginForm("Index", "Profile", FormMethod.Post))
+    {
+        @Html.AntiForgeryToken()
+        @*<input type="hidden" name="userId" value="@Model.id" />*@
+
+        <div class="form-horizontal">
+            <h4>個人資料</h4>
+            <hr />
+            @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+            @*@Html.HiddenFor(model => model.id)*@
+
+            <div class="form-group">
+                @Html.LabelFor(model => model.username, htmlAttributes: new { @class = "control-label col-md-2" })
+                <div class="col-md-10">
+                    @Html.EditorFor(model => model.username, new { htmlAttributes = new { @class = "form-control" } })
+                    @Html.ValidationMessageFor(model => model.username, "", new { @class = "text-danger" })
+                </div>
+            </div>
+
+            <div class="form-group">
+                @Html.LabelFor(model => model.password, htmlAttributes: new { @class = "control-label col-md-2" })
+                <div class="col-md-10">
+                    @Html.EditorFor(model => model.password, new { htmlAttributes = new { @class = "form-control" } })
+                    @Html.ValidationMessageFor(model => model.password, "", new { @class = "text-danger" })
+                </div>
+            </div>
+
+            <div class="form-group">
+                @Html.LabelFor(model => model.email, htmlAttributes: new { @class = "control-label col-md-2" })
+                <div class="col-md-10">
+                    @Html.EditorFor(model => model.email, new { htmlAttributes = new { @class = "form-control" } })
+                    @Html.ValidationMessageFor(model => model.email, "", new { @class = "text-danger" })
+                </div>
+            </div>
+
+            <div class="form-group">
+                @Html.LabelFor(model => model.created_at, htmlAttributes: new { @class = "control-label col-md-2" })
+                <div class="col-md-10">
+                    @Html.EditorFor(model => model.created_at, new { htmlAttributes = new { @class = "form-control", @readonly = "readonly" } })
+                </div>
+            </div>
+            @*<div class="form-group">
+                    @Html.LabelFor(model => model.created_at, htmlAttributes: new { @class = "control-label col-md-2" })
+                    <div class="col-md-10">
+                        @Html.EditorFor(model => model.created_at, new { htmlAttributes = new { @class = "form-control" } })
+                        @Html.ValidationMessageFor(model => model.created_at, "", new { @class = "text-danger" })
+                    </div>
+                </div>*@
+
+            <!-- 大頭貼上傳與預覽區塊 -->
+            <div class="form-group">
+                @Html.LabelFor(model => model.avatar, htmlAttributes: new { @class = "control-label col-md-2" })
+                <div class="col-md-10">
+                    <!-- 選圖片框 -->
+                    <input type="file" id="photoInput" accept="image/*" onchange="uploadAvatar()" />
+
+                    <!-- 存放 Guid 識別碼的欄位 (跟著表單一起 Save) -->
+                    @Html.EditorFor(model => model.avatar, new { htmlAttributes = new { @class = "form-control", @readonly = "readonly", id = "avatarField" } })
+
+                    <!-- 大頭貼預覽圖 -->
+                    <img id="avatarPreview"
+                         src="@(string.IsNullOrEmpty(Model.avatar) ? "" : Url.Action("Avatar", "Profile", new { avatarId = Model.avatar }))"
+                         style="width: 120px; height: 120px; object-fit: cover; margin-top: 10px; display: @(string.IsNullOrEmpty(Model.avatar) ? "none" : "block");" />
+                </div>
+            </div>
+            @*<div class="form-group">
+                    @Html.LabelFor(model => model.avatar, htmlAttributes: new { @class = "control-label col-md-2" })
+                    <div class="col-md-10">
+                        @Html.EditorFor(model => model.avatar, new { htmlAttributes = new { @class = "form-control" } })
+                        @Html.ValidationMessageFor(model => model.avatar, "", new { @class = "text-danger" })
+                    </div>
+                </div>*@
+
+            <div class="form-group">
+                <div class="col-md-offset-2 col-md-10">
+                    <input type="submit" value="儲存" class="btn btn-default" />
+                </div>
+            </div>
+        </div>
+    }
+
+    <script>
+        function uploadAvatar() {
+            var input = document.getElementById("photoInput");
+            if (input.files.length === 0) return;
+
+            var formData = new FormData();
+            // 這裡的 "photoFile" 必須跟後端參數 HttpPostedFileBase photoFile 一模一樣！
+            formData.append("photoFile", input.files[0]);
+
+            fetch('@Url.Action("Avatar", "Profile")', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    // 把拿到的 Guid 填入 avatar 輸入框
+                    document.getElementById("avatarField").value = data.path;
+
+                    // 即時更新畫面上的圖片預覽
+                    var img = document.getElementById("avatarPreview");
+                    img.src = '@Url.Action("Avatar", "Profile")?avatarId=' + data.path;
+                    img.style.display = "block";
+                } else {
+                    alert("圖片上傳失敗！");
+                }
+            });
+        }
+    </script>
+
+    <div>
+        @Html.ActionLink("返回首頁", "../")
+    </div>
+</body>
+</html>
