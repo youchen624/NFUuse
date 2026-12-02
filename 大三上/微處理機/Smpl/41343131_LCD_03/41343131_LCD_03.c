@@ -1,0 +1,895 @@
+#include <stdio.h>
+#include "NUC1xx.h"
+#include "Driver\DrvSYS.h"
+#include "Driver\DrvGPIO.h"
+#include "LCD_Driver.h"
+#include "Seven_Segment.h"
+
+#define ULL unsigned long long
+#define DELAY(x) DrvSYS_Delay(x)
+// #define ms(t) (1000*(t))
+#define IS_BUTTON_PRESS (!DrvGPIO_GetBit(E_GPB, 15))
+
+#define RGB_BLUE 12
+#define RGB_RED 14
+#define RGB_GREEN 13
+
+#define BUZZER 11
+
+/*
+## ?? THIS IS A FALSE TABLE / FROM PPT / **SHOULD NOT TRUST**
+| GPE | S | fake | real | &t | hex |
+| 0 | 1 | A | g | 1 | |
+| 1 | 2 | B | f | 2 | |
+| 2 | 3 | C | a | 4 | |
+| 3 | 4 | D | b | 8 | |
+| 4 | 5 | E | e | 16 | 0x10 |
+| 5 | 6 | F | d | 32 | 0x20 |
+| 6 | 7 | G | c | 64 | 0x40 |
+| 7 | 8 | H | p | 128 | 0x80 |
+
+REAL REAL
+1   : c : >>0
+2   : p : >>1
+4   : f : >>2
+8   : a : >>3
+16  : b : >>4
+32  : d : >>5
+64  : e : >>6
+128 : g : >>7
+255' 253'
+
+REAL REAL
+* --a-- *
+|       |
+f       b
+|       |
+* --g-- *
+|       |
+e       c
+|       |
+* --d-- p
+
+3210.
+*/
+
+const unsigned char SEG_num[16] = {
+    0x7D, // 0
+    0x11, // 1
+    0xF8, // 2
+    0xB9, // 3
+    0x95, // 4
+    0xAD, // 5
+    0xED, // 6
+    0x19, // 7
+    0xFD, // 8
+    0xBD, // 9
+
+    0xDD, // A
+    0xE5, // B
+    0x6C, // C
+    0xF1, // D
+    0xEC, // E
+    0xCC, // F
+};
+// DO NOT USE #FAKE by PPT
+/*
+int SEG_num_FUCK[] = {
+  0x82, // 0
+  0xEE, // 1
+  0x07, // 2
+  0x46, // 3
+  0x6A, // 4
+  0x52, // 5
+  0x12, // 6
+  0xE6, // 7
+  0x02, // 8
+  0x62, // 9
+};
+*/
+// seg >3210>
+void SEG_on(int n, int seg)
+{
+  int i;
+  int t = 0x01;
+  for (i = 0; i < 4; ++i)
+  {
+    DrvGPIO_ClrBit(E_GPC, (i + 4));
+  }
+  DrvGPIO_SetBit(E_GPC, seg + 4);
+
+  for (i = 0; i < 8; ++i, t *= 2)
+  {
+    if (SEG_num[n] & t)
+      DrvGPIO_ClrBit(E_GPE, i);
+    else
+      DrvGPIO_SetBit(E_GPE, i);
+  }
+};
+void SEG_on_raw(int data, int seg)
+{
+  int i;
+  int t = 0x01;
+  for (i = 0; i < 4; ++i)
+  {
+    DrvGPIO_ClrBit(E_GPC, (i + 4));
+  }
+  DrvGPIO_SetBit(E_GPC, seg + 4);
+
+  for (i = 0; i < 8; ++i, t *= 2)
+  {
+    if (data & t)
+      DrvGPIO_ClrBit(E_GPE, i);
+    else
+      DrvGPIO_SetBit(E_GPE, i);
+  }
+};
+void SEG_off()
+{
+  int i;
+  for (i = 0; i < 4; ++i)
+  {
+    DrvGPIO_ClrBit(E_GPC, (i + 4));
+  }
+};
+
+// LCD
+// 8x16
+// x: 0~3  H
+// y: 0~15 W
+void LCD_write_8x16(unsigned char x, unsigned char y, const unsigned char *bitmap)
+{
+  int i;
+  if (x > 3 || y > 15)
+    return;
+  // 寫入上半部 (8 pixels 高)
+  for (i = 0; i < 8; i++)
+  {
+    SetPACA((x * 2), (129 - (y * 8) - i));
+    WriteData(bitmap[i]);
+  }
+  // 寫入下半部 (8 pixels 高)
+  for (i = 0; i < 8; i++)
+  {
+    SetPACA((x * 2) + 1, (129 - (y * 8) - i));
+    WriteData(bitmap[i + 8]);
+  }
+}
+// 16x16
+// x: 0~3 H
+// y: 0~7 W
+void LCD_write_16x16(unsigned char x, unsigned char y, const unsigned char *bitmap)
+{
+  int i;
+  // 防呆保護，避免超出 4x8 大格子邊界
+  if (x > 3 || y > 7)
+    return;
+
+  // 上半部 16x8
+  for (i = 0; i < 16; i++)
+  {
+    SetPACA((x * 2), (129 - (y * 16) - i));
+    WriteData(bitmap[i]);
+  }
+  // 下半部 16x8
+  for (i = 0; i < 16; i++)
+  {
+    SetPACA((x * 2) + 1, (129 - (y * 16) - i));
+    WriteData(bitmap[i + 16]);
+  }
+}
+
+// 8*16 restrict
+// 16*16 restrict
+void LCD_write_16x16_restrict(unsigned char x, unsigned char y, const unsigned char *bitmap)
+{
+  int i;
+  // 上半部 16x8
+  for (i = 0; i < 16; i++)
+  {
+    SetPACA((x * 2), (129 - (y * 8) - i));
+    WriteData(bitmap[i]);
+  }
+  // 下半部 16x8
+  for (i = 0; i < 16; i++)
+  {
+    SetPACA((x * 2) + 1, (129 - (y * 8) - i));
+    WriteData(bitmap[i + 16]);
+  }
+}
+
+const unsigned char ARRHEX_ICON_8x16[1][16] = {
+    // TIE flight
+    {0x04, 0x82, 0xC2, 0x7F, 0x3F, 0x42, 0x82, 0x04,
+     0x20, 0x41, 0x43, 0xFE, 0xFC, 0x42, 0x41, 0x20}};
+
+// LCD full-16x16
+const unsigned char ARRHEX_ICON_16x16[3][32] = {
+    //: ICON_EMPTY
+    {
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+    //: ICON_FULL
+    {
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF},
+    //: GAME ROLE
+    {
+        0x1C, 0x20, 0x25, 0x29, 0x21, 0x7E, 0xE0, 0xC0,
+        0xC0, 0xE0, 0x7E, 0x21, 0x29, 0x25, 0x20, 0x1C,
+        0x38, 0x04, 0xA4, 0x94, 0x84, 0x7E, 0x07, 0x03,
+        0x03, 0x07, 0x7E, 0x84, 0x94, 0xA4, 0x04, 0x38}};
+
+const unsigned char ARRHEX_CCHAR_16x16[9][32] = {
+    // 虎
+    {
+        0x00, 0x00, 0x00, 0x00, 0xE0, 0x10, 0x90, 0xD0,
+        0x9E, 0x94, 0x14, 0x20, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x38, 0x07, 0x00, 0x40, 0x38, 0x01,
+        0x02, 0x3A, 0x40, 0x40, 0x20, 0x00, 0x00, 0x00},
+    // 科
+    {
+        0x00, 0x00, 0xA0, 0x90, 0xF8, 0x84, 0x80, 0x00,
+        0x00, 0x10, 0x20, 0x00, 0xFC, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x0C, 0x02, 0x7F, 0x02, 0x04, 0x08,
+        0x00, 0x09, 0x0A, 0x08, 0x7F, 0x08, 0x08, 0x00},
+    // 大
+    {
+        0x00, 0x00, 0x10, 0x10, 0x10, 0x10, 0x10, 0x90,
+        0x7C, 0x90, 0x10, 0x10, 0x10, 0x10, 0x10, 0x00,
+        0x00, 0x00, 0x10, 0x08, 0x04, 0x02, 0x01, 0x00,
+        0x00, 0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x00},
+    // 資
+    {
+        0x00, 0x00, 0x10, 0x14, 0x14, 0x94, 0x90, 0x80,
+        0xA4, 0x92, 0x8B, 0x96, 0x22, 0x0A, 0x06, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x3F, 0xAA, 0x6A,
+        0x2A, 0x6A, 0xAA, 0x3F, 0x00, 0x00, 0x00, 0x00},
+    // 工
+    {
+        0x00, 0x00, 0x00, 0x18, 0x18, 0x18, 0x18, 0xF8,
+        0xF8, 0x18, 0x18, 0x18, 0x18, 0x00, 0x00, 0x00,
+        0x00, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x1F,
+        0x1F, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00},
+    // 系
+    {
+        0x00, 0x00, 0x00, 0x00, 0x10, 0xC8, 0x24, 0x92,
+        0x48, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x20, 0x12, 0x05, 0x24,
+        0x7C, 0x04, 0x13, 0x24, 0x08, 0x00, 0x00, 0x00},
+    // 陳
+    {
+        0x00, 0x00, 0xFC, 0x92, 0x92, 0x6C, 0x00, 0xE0,
+        0x54, 0x54, 0xFE, 0x54, 0x54, 0xE0, 0x00, 0x00,
+        0x00, 0x00, 0x7F, 0x00, 0x00, 0x00, 0x00, 0x20,
+        0x11, 0x09, 0x3F, 0x09, 0x11, 0x20, 0x00, 0x00},
+    // 宥
+    {
+        0x00, 0x30, 0x08, 0x48, 0x48, 0x48, 0xCC, 0x6A,
+        0x48, 0x48, 0x48, 0x48, 0x08, 0x28, 0x10, 0x00,
+        0x00, 0x00, 0x00, 0x04, 0x82, 0x7D, 0x2A, 0x2A,
+        0x2A, 0xAA, 0xFC, 0x00, 0x00, 0x00, 0x00, 0x00},
+    // 儒
+    {
+        0x00, 0x20, 0x10, 0xF8, 0x04, 0x00, 0xE0, 0x14,
+        0xD4, 0x14, 0xFC, 0x14, 0xD4, 0x14, 0xE0, 0x00,
+        0x00, 0x00, 0x00, 0x7F, 0x00, 0x00, 0x70, 0x0A,
+        0x4A, 0x3A, 0x0E, 0x7A, 0x0A, 0x4A, 0x30, 0x00}};
+
+// reset
+void reset()
+{
+  // turn off all
+  DrvGPIO_SetBit(E_GPB, BUZZER);
+  DrvGPIO_SetBit(E_GPC, 12);
+  DrvGPIO_SetBit(E_GPC, 13);
+  DrvGPIO_SetBit(E_GPC, 14);
+  DrvGPIO_SetBit(E_GPC, 15);
+  DrvGPIO_SetBit(E_GPA, RGB_BLUE);
+  DrvGPIO_SetBit(E_GPA, RGB_RED);
+  DrvGPIO_SetBit(E_GPA, RGB_GREEN);
+};
+
+// REAL DELAY
+void delay(int ms)
+{
+  int i;
+  for (i = 0; i < ms; ++i)
+  {
+    DELAY(1000);
+  }
+};
+
+/**
+ * delay_pro
+ * @returns {int 1|0}
+ * - 1 meaning end by a button pressed;
+ * - 0 meaning end by the time's up;
+ */
+int delay_pro(int ms)
+{
+  while (ms--)
+  {
+    if (!DrvGPIO_GetBit(E_GPB, 15))
+    {
+      reset();
+      delay(40); // debouncing
+      // until
+      while (!DrvGPIO_GetBit(E_GPB, 15))
+        delay(1);
+      return 1;
+    }
+    delay(1);
+  }
+  return 0;
+};
+
+// init
+void Init_PINs()
+{
+  int i = 0;
+  // Buzzer
+  DrvGPIO_Open(E_GPB, BUZZER, E_IO_OUTPUT);
+  // LED
+  DrvGPIO_Open(E_GPC, 12, E_IO_OUTPUT);
+  DrvGPIO_Open(E_GPC, 13, E_IO_OUTPUT);
+  DrvGPIO_Open(E_GPC, 14, E_IO_OUTPUT);
+  DrvGPIO_Open(E_GPC, 15, E_IO_OUTPUT);
+
+  // RGB LED
+  DrvGPIO_Open(E_GPA, RGB_RED, E_IO_OUTPUT);
+  DrvGPIO_Open(E_GPA, RGB_BLUE, E_IO_OUTPUT);
+  DrvGPIO_Open(E_GPA, RGB_GREEN, E_IO_OUTPUT);
+
+  // SW button
+  DrvGPIO_Open(E_GPB, 15, E_IO_INPUT);
+
+  // 7SEG
+  for (i = 4; i <= 7; i++)
+  {
+    DrvGPIO_Open(E_GPC, i, E_IO_OUTPUT);
+  }
+  // 7-Segment Segment Control Pins (GPE0 ~ GPE7)
+  for (i = 0; i <= 7; i++)
+  {
+    DrvGPIO_Open(E_GPE, i, E_IO_OUTPUT);
+  }
+
+  // reset
+  reset();
+}
+
+void LED_4(int i)
+{
+  DrvGPIO_SetBit(E_GPC, 12);
+  DrvGPIO_SetBit(E_GPC, 13);
+  DrvGPIO_SetBit(E_GPC, 14);
+  DrvGPIO_SetBit(E_GPC, 15);
+
+  if (i == 0)
+    DrvGPIO_ClrBit(E_GPC, 12);
+  else if (i == 1)
+    DrvGPIO_ClrBit(E_GPC, 13);
+  else if (i == 2)
+    DrvGPIO_ClrBit(E_GPC, 14);
+  else if (i == 3)
+    DrvGPIO_ClrBit(E_GPC, 15);
+}
+
+void LED_hex(int i)
+{
+  DrvGPIO_SetBit(E_GPC, 12);
+  DrvGPIO_SetBit(E_GPC, 13);
+  DrvGPIO_SetBit(E_GPC, 14);
+  DrvGPIO_SetBit(E_GPC, 15);
+
+  if (i & 0x01)
+    DrvGPIO_ClrBit(E_GPC, 12);
+  if (i & 0x02)
+    DrvGPIO_ClrBit(E_GPC, 13);
+  if (i & 0x04)
+    DrvGPIO_ClrBit(E_GPC, 14);
+  if (i & 0x08)
+    DrvGPIO_ClrBit(E_GPC, 15);
+}
+
+/* // Key Pad
+GPA_*
+O 2 1 0
+3 s s s
+4 s s s
+5 s s s
+---- ----
+function(x,y)
+O 0 1 2 x
+0 s s s
+1 s s s
+2 s s s
+y
+*/
+int is_key_press(int x, int y)
+{
+  static const int xt[] = {2, 1, 0};
+  static const int yt[] = {3, 4, 5};
+  int i = 0;
+  for (i = 0; i < 3; ++i)
+  {
+    DrvGPIO_SetBit(E_GPA, xt[i]);
+  }
+  DrvGPIO_ClrBit(E_GPA, xt[x]);
+  return (DrvGPIO_GetBit(E_GPA, yt[y]) == 0);
+};
+
+#define GREEN 0x03
+#define RED 0x05
+#define BLUE 0x06
+#define NONE 0x07
+#define YELLOW 0x01
+#define WHITE 0x00
+
+/**
+ * RGB_LED(state);
+ * 0x01 YELLOW
+ * 0X07 NONE
+ * 0x06 BLUE
+ * 0x05 RED
+ * 0x03 GREEN
+ */
+void RGB_LED(int i)
+{
+  if (i & 0x01)
+    DrvGPIO_SetBit(E_GPA, RGB_BLUE); // off
+  else
+    DrvGPIO_ClrBit(E_GPA, RGB_BLUE); // on
+
+  if (i & 0x02)
+    DrvGPIO_SetBit(E_GPA, RGB_RED);
+  else
+    DrvGPIO_ClrBit(E_GPA, RGB_RED);
+
+  if (i & 0x04)
+    DrvGPIO_SetBit(E_GPA, RGB_GREEN);
+  else
+    DrvGPIO_ClrBit(E_GPA, RGB_GREEN);
+}
+
+// play music-1
+void sing()
+{
+  int i = 0;   // use for cheap-timer
+  int t = 0;   // use for cheap-timer
+  int t_s = 0; // user for cheap-timer
+  int state = 0;
+  const int song[] = {5, 5, 5, 5, 1, 1, 1, 1, 1, 6, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 1, 3};
+
+  for (i = 0; i < 22; ++i)
+  {
+    if (state)
+    {
+      // off
+      DrvGPIO_SetBit(E_GPB, BUZZER);
+      RGB_LED(RED);
+    }
+    else
+    {
+      // on
+      DrvGPIO_ClrBit(E_GPB, BUZZER);
+      RGB_LED(GREEN);
+    }
+    // delay
+    for (t = 0; t < song[i]; ++t)
+    {
+      for (t_s = 0; t_s < 80; ++t_s)
+      {
+        if (!DrvGPIO_GetBit(E_GPB, 15))
+        {
+          reset();
+          delay(40);
+          while (!DrvGPIO_GetBit(E_GPB, 15))
+            delay(1);
+          return;
+        }
+        delay(1);
+      }
+    }
+    state = !state;
+  }
+
+  // end song
+  reset();
+  for (i = 0; i < 3; ++i)
+  {
+    RGB_LED(WHITE);
+    if (delay_pro(500))
+      return;
+    RGB_LED(NONE);
+    if (delay_pro(500))
+      return;
+  }
+};
+
+volatile uint32_t bounce_counter = 0;
+volatile uint8_t measuring_flag = 0;
+// for button bouncing counting
+void GPIOAB_INT_CallBack(uint32_t GPA_IntStatus, uint32_t GPB_IntStatus)
+{
+  if (measuring_flag)
+  {
+    bounce_counter++;
+  }
+}
+
+// t_ms data, t ticks
+void seg7_ms(t_ms, t)
+{
+  int i;
+  int num;
+  int s = (t % 5);                        // 0~4
+  int dp = ((t % 1000) > 500) || (!t_ms); // 500ms / 0/1
+  if (s >= 4)
+    return; // 0 1 2 3
+
+  for (i = 0; i <= s; ++i)
+  {
+    t_ms /= 10;
+    num = (t_ms % 10);
+  }
+  SEG_on_raw((SEG_num[num] | ((dp && (s == 2)) ? 0x02 : 0x00)), s);
+};
+
+// return 1~4 4>3>2>1
+int scanKey4()
+{
+  if (is_key_press(1, 1))
+    return 4;
+  if (is_key_press(0, 1))
+    return 3;
+  if (is_key_press(1, 0))
+    return 2;
+  if (is_key_press(0, 0))
+    return 1;
+  return 0;
+};
+
+/* return 1~9 9>8>7>...>2>1
+|________.
+|> 7 8 9 |
+|> 4 5 6 |
+|> 1 2 3 |
+|--------*
+*/
+int scanKey9()
+{
+  if (is_key_press(2, 0))
+    return 9;
+  if (is_key_press(1, 0))
+    return 8;
+  if (is_key_press(0, 0))
+    return 7;
+  if (is_key_press(2, 1))
+    return 6;
+  if (is_key_press(1, 1))
+    return 5;
+  if (is_key_press(0, 1))
+    return 4;
+  if (is_key_press(2, 2))
+    return 3;
+  if (is_key_press(1, 2))
+    return 2;
+  if (is_key_press(0, 2))
+    return 1;
+  return 0;
+};
+
+void seg7_4m_wreset(int t, int next_state, int reset)
+{
+  static int state = 0;
+  int st = state;
+  int num;
+  int s = t % 5;
+  int i = 0;
+  if (next_state)
+  {
+    state *= 10;         // Shift
+    state += next_state; // LSB (Least Significant  Bit)
+    state %= 10000;      // keep 4 bits
+  };
+  if (reset)
+    state = 0;
+  if (!state)
+  {
+    // SEG_off();
+    SEG_on_raw(0x20, s);
+    return;
+  }
+
+  if (s >= 4)
+    return; // 0 1 2 3
+  for (i; i <= s; ++i)
+  {
+    num = st % 10;
+    st /= 10;
+    if (num)
+    {
+      SEG_on(num, i);
+    }
+  }
+};
+
+// next_state allow 0
+void seg7_4m_wreset_16(int t, int next_state, int push_state, int hex_mode, int reset)
+{
+  static int state = 0;
+  int st;
+  int num;
+  int s = t % 5;
+  int i = 0;
+  if (reset)
+    state = 0;
+  st = state;
+  if (push_state && (state < 1000))
+  {
+    state *= 10;           // Shift
+    if (next_state)        // LSB (Least Significant  Bit)
+      state += next_state; // not 0
+    state %= 10000;        // keep 4 bits
+  };
+  if (!st)
+  {
+    SEG_on(0, 0);
+    // SEG_off();
+    // SEG_on_raw(0x20, s);
+    return;
+  }
+
+  if (s >= 4)
+    return; // 0 1 2 3
+  if (hex_mode)
+  {
+    // in bin, get 4bits === 0000 1111 0000 => 1111
+    num = (st >> (4 * s)) & 0x0F;
+    if (!num && !(st >> (4 * (s + 1))))
+      return;
+    SEG_on(num, s);
+  }
+  else
+  {
+    for (i; i <= s; ++i)
+    {
+      num = st % 10;
+      st /= 10;
+    }
+    if (!num && !st)
+      return;
+    SEG_on(num, s);
+  }
+  /*
+  for(i; i <= s; ++i) {
+    if (hex_mode) {
+      // in bin, get 4bits === 0000 1111 0000 => 1111
+      num = (st >> (4*i)) & 0x0F;
+      // if (num > 0) {
+        SEG_on(num, i);
+        // }
+    } else {
+        num = st % 10;
+        st /= 10;
+        SEG_on(num, i);
+    }
+  }
+  */
+};
+
+const unsigned char GGG_num[] = {8, 128, 32};
+void guyguy_game_tick(int t_ms, int x_offset, int y_offset)
+{
+  static int x = 0;
+  static int y = 0;
+  int hit = 0;
+  x += x_offset;
+  y += y_offset;
+  // if (last_ms + 200 < t_ms) DrvGPIO_SetBit(E_GPB, BUZZER);
+  if ((x < 0) || (y < 0) || (x > 3) || (y > 2))
+    hit = 1;
+  if (x < 0)
+    x = 0;
+  if (x > 3)
+    x = 3;
+  if (y < 0)
+    y = 0;
+  if (y > 2)
+    y = 2;
+  if (hit)
+  {
+    DrvGPIO_ClrBit(E_GPB, BUZZER);
+    delay(100);
+    DrvGPIO_SetBit(E_GPB, BUZZER);
+  }
+
+  SEG_on_raw(GGG_num[y], x);
+};
+
+void chess_render(int state, int *state_last)
+{
+  int i, j;
+  if (state != *state_last)
+  {
+    switch (state)
+    {
+    case 0:
+    case 2:
+      for (i = 0; i < 4; ++i)
+      {
+        for (j = 0; j < 8; ++j)
+        {
+          LCD_write_16x16(i, j, ARRHEX_ICON_16x16[(state ? 0 : 1)]);
+        }
+      }
+      break;
+
+    case 1:
+      for (i = 0; i < 32; ++i)
+      {
+        int x = i / 8;
+        int y = i % 8;
+        LCD_write_16x16(x, y, ARRHEX_ICON_16x16[(x + y + 1) % 2]);
+      }
+      break;
+
+    default:
+      break;
+    }
+    *state_last = state;
+  }
+}
+
+// t_ms no features
+void booguy_game_tick(int t_ms, int h_offset, int w_offset)
+{
+  static int h = 0; // 0-3
+  static int w = 0; // 0-15
+  h += h_offset;
+  w += w_offset;
+  if (h < 0 || h > 3 || w < 0 || w > 15)
+  {
+    DrvGPIO_ClrBit(E_GPB, BUZZER);
+    delay(80);
+    DrvGPIO_SetBit(E_GPB, BUZZER);
+    if (h < 0)
+      h = 0;
+    if (h > 3)
+      h = 3;
+    if (w < 0)
+      w = 0;
+    if (w > 15)
+      w = 15;
+  }
+  clr_all_pannal();
+  LCD_write_8x16(h, w, ARRHEX_ICON_8x16[0]);
+}
+
+int main(void)
+{
+  // const int RGB_LEG_cycle[] = { RED, GREEN, BLUE };
+  // 24
+
+  // char TEXT[16];
+
+  const int id[] = {1, 3, 1, 3};
+  int state = 0;
+  int states = 3;
+  int state_last = -1;
+  int key_state = 0;
+  // const int cc[] = {0x6C, 0xAD, 0x11, 0xEC};
+  // const int tttt[] = {3, 2, 1, 0};
+
+  int i = 0;       // use for cheap-timer
+  int j = 0;       // use for cheap-timer
+  int t = 0;       // use for cheap-timer
+  int t_ms = 0;    // user for cheap-timer
+  int t_clock = 0; // user for cheap-timer
+  int t_s = 0;     // user for cheap-timer
+  int st = 0;      // button press-time
+  int r = -1;      // rotation
+  int count = 0;
+  ULL btick_ms = 0;
+  // int L_LED = 0x07;
+
+  int mode = 1;   // 1 => normal;; 0 => reverse num only
+  int i_nseg = 3; // number of seg 0~3 >>
+  int i_nseg_debug = 3;
+  int i_rseg = -1; // rotation of seg +>> -<<
+
+  // IMPORTANT
+  UNLOCKREG();           // unlock register for programming
+  DrvSYS_Open(48000000); // set System Clock to run at 48MHz (PLL with 12MHz crystal input)
+  LOCKREG();             // lock register from programming
+
+  // interrupt
+  // DrvGPIO_EnableEINT1(E_IO_RISING, E_MODE_EDGE, GPIOAB_INT_CallBack);
+
+  // panel
+  Initial_pannel();
+  clr_all_pannal();
+
+  // init all others
+  Init_PINs(); // Initialize LEDs
+
+  // debounce using
+  // debounce enable (buildin)
+  // DrvGPIO_SetDebounceTime(5, 1);
+  // DrvGPIO_EnableDebounce(E_GPB, 15);
+
+  // do {
+  //   key_state = scanKey9();
+  // } while (!key_state && !IS_BUTTON_PRESS);
+
+  // // main <<
+  // // 虎科大 012
+  // for (i = 0; i < 3; ++i)
+  // {
+  //   LCD_write_16x16(0, i, ARRHEX_CCHAR_16x16[i]);
+  // }
+  // // [""]
+  // LCD_write_16x16(0, 3, ARRHEX_ICON_16x16[0]);
+  // // 資工系 345
+  // for (i = 0; i < 3; ++i)
+  // {
+  //   LCD_write_16x16(0, 4 + i, ARRHEX_CCHAR_16x16[3 + i]);
+  // }
+  // for (i = 0; i < 3; ++i)
+  // {
+  //   LCD_write_16x16(1, i, ARRHEX_CCHAR_16x16[6 + i]);
+  // }
+  // print_lcd(2, "41343131");
+
+  DrvGPIO_SetBit(E_GPB, BUZZER);
+
+  // init
+  booguy_game_tick(0, 0, 0);
+  while (1)
+  {
+
+    // key pad
+    key_state = scanKey9();
+    if (key_state)
+    {
+      switch (key_state)
+      {
+      case 8: // up
+        booguy_game_tick(t_s, -1, 0);
+        break;
+      case 2: // down
+        booguy_game_tick(t_s, 1, 0);
+        break;
+      case 4: // left
+        booguy_game_tick(t_s, 0, -1);
+        break;
+      case 6: // right
+        booguy_game_tick(t_s, 0, 1);
+        break;
+
+      default:
+        // booguy_game_tick(t_s, 0, 0);
+        break;
+      }
+      delay(10);
+      while (key_state == scanKey9())
+      {
+        delay(1);
+        if (++t_ms >= 10)
+          t_ms = 0;
+        // booguy_game_tick(t_s, 0, 0);
+      }
+    }
+
+    // ticker
+  }
+}
+
+//
+//

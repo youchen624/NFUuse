@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新唐 UC1601s 128×64 LCD 字模產生器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Inter & JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂像素網格樣式，確保操作流暢且禁止文字選取 */
+        .pixel-grid {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .pixel-cell {
+            transition: background-color 0.08s ease;
+        }
+        /* 上半部 (Row 0~7) 與下半部 (Row 8~15) 的 Page 分隔線 */
+        .page-divider {
+            border-bottom: 2px solid #f59e0b !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 font-sans">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-20 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-lg shadow-sm">
+                    LCD
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight">新唐 UC1601s 字模產生器</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">垂直 8-bit 取模 · 最上方為 LSB (Bit 0) · 支援點擊與拖曳繪製</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <!-- 說明標籤 -->
+                <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60">
+                    <span class="w-2.5 h-0.5 bg-amber-500 inline-block"></span>
+                    橘線為上下 Page 分界 (Row 0~7 / 8~15)
+                </span>
+
+                <!-- 深淺色模式切換按鈕 -->
+                <button id="themeToggle" type="button" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="切換深色/淺色模式">
+                    <!-- Sun Icon (Dark Mode 顯示) -->
+                    <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <!-- Moon Icon (Light Mode 顯示) -->
+                    <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區：包含兩個區塊 -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+
+        <!-- ================= 第一區塊：16 x 16 ================= -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- 區塊標題列 -->
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900/60">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">區塊一</span>
+                    <h2 class="text-base sm:text-lg font-bold">16 × 16 點陣字模（中文字 / 大圖示 · 共 32 Bytes）</h2>
+                </div>
+                <span class="text-xs font-mono text-slate-500 dark:text-slate-400">適用函式：Show_Chinese_16x16()</span>
+            </div>
+
+            <!-- 左右分欄內容 -->
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <!-- 左側：16x16 互動網格與工具列 -->
+                <div class="lg:col-span-6 flex flex-col items-center">
+                    <!-- 快捷操作工具列 -->
+                    <div class="w-full max-w-[380px] flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="clearGrid('16x16')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 transition-colors">清除</button>
+                            <button onclick="invertGrid('16x16')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">反白</button>
+                            <button onclick="loadPreset16()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 transition-colors">範例字「中」</button>
+                        </div>
+                        <!-- 位移微調按鈕 -->
+                        <div class="flex items-center gap-1" title="平移圖形">
+                            <button onclick="shiftGrid('16x16', -1, 0)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('16x16', 1, 0)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('16x16', 0, -1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('16x16', 0, 1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <!-- 16x16 繪圖網格容器 -->
+                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-inner">
+                        <div id="grid-16x16" class="pixel-grid grid grid-cols-16 border-t border-l border-slate-300 dark:border-slate-700" style="grid-template-columns: repeat(16, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <!-- 狀態圖例 -->
+                    <div class="mt-3 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 inline-block"></span>
+                            狀態 0（滅）
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded bg-blue-600 dark:bg-blue-500 inline-block"></span>
+                            狀態 1（亮）
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 右側：即時輸出文字框與複製鍵 -->
+                <div class="lg:col-span-6 flex flex-col h-full">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="output-16x16" class="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            C 語言陣列輸出（Hex）
+                        </label>
+                        <button id="copy-btn-16x16" onclick="copyCode('output-16x16', 'copy-btn-16x16')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-sm transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-16x16" readonly rows="12" class="w-full flex-1 p-4 rounded-xl font-mono text-xs sm:text-sm leading-relaxed bg-slate-900 text-emerald-400 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"></textarea>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                        排列順序：前 16 Bytes 為上半部（Page 0），後 16 Bytes 為下半部（Page 1），皆由左至右掃描。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 第二區塊：8 x 16 ================= -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- 區塊標題列 -->
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900/60">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">區塊二</span>
+                    <h2 class="text-base sm:text-lg font-bold">8 × 16 點陣字模（自訂半形符號 / 狀態圖示 · 共 16 Bytes）</h2>
+                </div>
+                <span class="text-xs font-mono text-slate-500 dark:text-slate-400">適用函式：Show_Custom_8x16()</span>
+            </div>
+
+            <!-- 左右分欄內容 -->
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <!-- 左側：8x16 互動網格與工具列 -->
+                <div class="lg:col-span-6 flex flex-col items-center">
+                    <!-- 快捷操作工具列 -->
+                    <div class="w-full max-w-[340px] flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="clearGrid('8x16')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-rose-100 hover:text-rose-700 dark:bg-slate-800 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 transition-colors">清除</button>
+                            <button onclick="invertGrid('8x16')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">反白</button>
+                            <button onclick="loadPreset8()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition-colors">範例「電池」</button>
+                        </div>
+                        <!-- 位移微調按鈕 -->
+                        <div class="flex items-center gap-1" title="平移圖形">
+                            <button onclick="shiftGrid('8x16', -1, 0)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('8x16', 1, 0)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('8x16', 0, -1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('8x16', 0, 1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <!-- 8x16 繪圖網格容器 -->
+                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-inner">
+                        <div id="grid-8x16" class="pixel-grid grid border-t border-l border-slate-300 dark:border-slate-700" style="grid-template-columns: repeat(8, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <!-- 狀態圖例 -->
+                    <div class="mt-3 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 inline-block"></span>
+                            狀態 0（滅）
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-3.5 h-3.5 rounded bg-indigo-600 dark:bg-indigo-500 inline-block"></span>
+                            狀態 1（亮）
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 右側：即時輸出文字框與複製鍵 -->
+                <div class="lg:col-span-6 flex flex-col h-full">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="output-8x16" class="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            C 語言陣列輸出（Hex）
+                        </label>
+                        <button id="copy-btn-8x16" onclick="copyCode('output-8x16', 'copy-btn-8x16')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-sm transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-8x16" readonly rows="12" class="w-full flex-1 p-4 rounded-xl font-mono text-xs sm:text-sm leading-relaxed bg-slate-900 text-emerald-400 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"></textarea>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                        排列順序：前 8 Bytes 為上半部（Page 0），後 8 Bytes 為下半部（Page 1），皆由左至右掃描。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * 資料結構定義
+         * 16x16: 16 rows x 16 cols (值為 0 或 1)
+         * 8x16:  16 rows x 8 cols  (值為 0 或 1)
+         */
+        const grids = {
+            '16x16': {
+                rows: 16,
+                cols: 16,
+                data: Array.from({ length: 16 }, () => Array(16).fill(0)),
+                activeClass: ['bg-blue-600', 'dark:bg-blue-500'],
+                inactiveClass: ['bg-white', 'dark:bg-slate-800', 'hover:bg-slate-100', 'dark:hover:bg-slate-700']
+            },
+            '8x16': {
+                rows: 16,
+                cols: 8,
+                data: Array.from({ length: 16 }, () => Array(8).fill(0)),
+                activeClass: ['bg-indigo-600', 'dark:bg-indigo-500'],
+                inactiveClass: ['bg-white', 'dark:bg-slate-800', 'hover:bg-slate-100', 'dark:hover:bg-slate-700']
+            }
+        };
+
+        // 拖曳繪製狀態追蹤
+        let isDrawing = false;
+        let drawMode = 1; // 1 = 畫上, 0 = 擦除
+        let activeGridKey = null;
+
+        // 全域放開滑鼠/觸控結束繪製
+        window.addEventListener('mouseup', () => { isDrawing = false; activeGridKey = null; });
+        window.addEventListener('touchend', () => { isDrawing = false; activeGridKey = null; });
+
+        /**
+         * 初始化指定區塊的互動網格 DOM
+         */
+        function initGridDOM(key) {
+            const cfg = grids[key];
+            const container = document.getElementById(`grid-${key}`);
+            container.innerHTML = '';
+
+            // 根據網格寬度決定單格尺寸 (確保手機與桌機皆好點擊)
+            const cellSizeClass = key === '16x16'
+                ? 'w-5 h-5 sm:w-6 sm:h-6'
+                : 'w-7 h-6 sm:w-8 sm:h-6';
+
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.className = `pixel-cell ${cellSizeClass} border-r border-b border-slate-300 dark:border-slate-700 cursor-pointer ${r === 7 ? 'page-divider' : ''}`;
+                    cell.classList.add(...cfg.inactiveClass);
+
+                    // 滑鼠按下：決定本次拖曳是「畫上」還是「擦除」
+                    cell.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        isDrawing = true;
+                        activeGridKey = key;
+                        drawMode = cfg.data[r][c] === 1 ? 0 : 1;
+                        setCellState(key, r, c, drawMode);
+                        updateHexOutput(key);
+                    });
+
+                    // 滑鼠經過：若正在按住拖曳則套用相同狀態
+                    cell.addEventListener('mouseenter', () => {
+                        if (isDrawing && activeGridKey === key) {
+                            setCellState(key, r, c, drawMode);
+                            updateHexOutput(key);
+                        }
+                    });
+
+                    container.appendChild(cell);
+                }
+            }
+
+            // 支援觸控螢幕拖曳繪製
+            container.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target && target.dataset.row !== undefined) {
+                    const r = parseInt(target.dataset.row, 10);
+                    const c = parseInt(target.dataset.col, 10);
+                    isDrawing = true;
+                    activeGridKey = key;
+                    drawMode = cfg.data[r][c] === 1 ? 0 : 1;
+                    setCellState(key, r, c, drawMode);
+                    updateHexOutput(key);
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (!isDrawing || activeGridKey !== key) return;
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target && target.dataset.row !== undefined && container.contains(target)) {
+                    const r = parseInt(target.dataset.row, 10);
+                    const c = parseInt(target.dataset.col, 10);
+                    setCellState(key, r, c, drawMode);
+                    updateHexOutput(key);
+                }
+            }, { passive: true });
+        }
+
+        /**
+         * 設定單一格子狀態並更新顏色
+         */
+        function setCellState(key, r, c, val) {
+            const cfg = grids[key];
+            if (cfg.data[r][c] === val) return;
+            cfg.data[r][c] = val;
+
+            const container = document.getElementById(`grid-${key}`);
+            const index = r * cfg.cols + c;
+            const cell = container.children[index];
+
+            if (val === 1) {
+                cell.classList.remove(...cfg.inactiveClass);
+                cell.classList.add(...cfg.activeClass);
+            } else {
+                cell.classList.remove(...cfg.activeClass);
+                cell.classList.add(...cfg.inactiveClass);
+            }
+        }
+
+        /**
+         * 重新渲染整個網格畫面
+         */
+        function renderAllCells(key) {
+            const cfg = grids[key];
+            const container = document.getElementById(`grid-${key}`);
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const index = r * cfg.cols + c;
+                    const cell = container.children[index];
+                    if (cfg.data[r][c] === 1) {
+                        cell.classList.remove(...cfg.inactiveClass);
+                        cell.classList.add(...cfg.activeClass);
+                    } else {
+                        cell.classList.remove(...cfg.activeClass);
+                        cell.classList.add(...cfg.inactiveClass);
+                    }
+                }
+            }
+            updateHexOutput(key);
+        }
+
+        /**
+         * 核心演算法：轉換為 UC1601s 格式的 C 語言 Hex 陣列
+         * 規則：
+         * 1. 分為上半部 (Row 0~7) 與下半部 (Row 8~15)
+         * 2. 每個 Page 由左至右 (col = 0 ~ cols-1)
+         * 3. 垂直 8 bits 合成 1 Byte，最上方為 LSB (Bit 0, 權重 1)，最下方為 MSB (Bit 7, 權重 128)
+         */
+        function updateHexOutput(key) {
+            const cfg = grids[key];
+            const upperBytes = [];
+            const lowerBytes = [];
+
+            for (let c = 0; c < cfg.cols; c++) {
+                let topByte = 0;
+                let bottomByte = 0;
+
+                for (let bit = 0; bit < 8; bit++) {
+                    // 上半部 Row 0~7 (bit 0 在最上方)
+                    if (cfg.data[bit][c] === 1) {
+                        topByte |= (1 << bit);
+                    }
+                    // 下半部 Row 8~15 (bit 0 在 Row 8)
+                    if (cfg.data[bit + 8][c] === 1) {
+                        bottomByte |= (1 << bit);
+                    }
+                }
+
+                upperBytes.push('0x' + topByte.toString(16).toUpperCase().padStart(2, '0'));
+                lowerBytes.push('0x' + bottomByte.toString(16).toUpperCase().padStart(2, '0'));
+            }
+
+            const textarea = document.getElementById(`output-${key}`);
+            if (key === '16x16') {
+                const topRow1 = upperBytes.slice(0, 8).join(', ');
+                const topRow2 = upperBytes.slice(8, 16).join(', ');
+                const botRow1 = lowerBytes.slice(0, 8).join(', ');
+                const botRow2 = lowerBytes.slice(8, 16).join(', ');
+
+                textarea.value =
+`// 16x16 自訂字模 (UC1601s 垂直取模, 上方為 LSB)
+const unsigned char Custom_16x16[32] = {
+    // 上半部 Page (Row 0~7, 左至右)
+    ${topRow1},
+    ${topRow2},
+    // 下半部 Page (Row 8~15, 左至右)
+    ${botRow1},
+    ${botRow2}
+};`;
+            } else {
+                const topStr = upperBytes.join(', ');
+                const botStr = lowerBytes.join(', ');
+
+                textarea.value =
+`// 8x16 自訂符號 (UC1601s 垂直取模, 上方為 LSB)
+const unsigned char Custom_8x16[16] = {
+    // 上半部 Page (Row 0~7, 左至右)
+    ${topStr},
+    // 下半部 Page (Row 8~15, 左至右)
+    ${botStr}
+};`;
+            }
+        }
+
+        /**
+         * 清除網格
+         */
+        function clearGrid(key) {
+            const cfg = grids[key];
+            for (let r = 0; r < cfg.rows; r++) {
+                cfg.data[r].fill(0);
+            }
+            renderAllCells(key);
+        }
+
+        /**
+         * 反白網格 (0 <-> 1)
+         */
+        function invertGrid(key) {
+            const cfg = grids[key];
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    cfg.data[r][c] = cfg.data[r][c] === 1 ? 0 : 1;
+                }
+            }
+            renderAllCells(key);
+        }
+
+        /**
+         * 平移網格內容 (dr: 垂直位移, dc: 水平位移)
+         */
+        function shiftGrid(key, dr, dc) {
+            const cfg = grids[key];
+            const next = Array.from({ length: cfg.rows }, () => Array(cfg.cols).fill(0));
+
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (nr >= 0 && nr < cfg.rows && nc >= 0 && nc < cfg.cols) {
+                        next[nr][nc] = cfg.data[r][c];
+                    }
+                }
+            }
+            cfg.data = next;
+            renderAllCells(key);
+        }
+
+        /**
+         * 載入 16x16 範例字：「中」
+         */
+        function loadPreset16() {
+            clearGrid('16x16');
+            const d = grids['16x16'].data;
+            // 中間垂直主幹 (col 7, 8)
+            for (let r = 1; r <= 14; r++) {
+                d[r][7] = 1;
+                d[r][8] = 1;
+            }
+            // 口字外框 (row 4~10, col 2~13)
+            for (let c = 2; c <= 13; c++) {
+                d[4][c] = 1;
+                d[10][c] = 1;
+            }
+            for (let r = 4; r <= 10; r++) {
+                d[r][2] = 1;
+                d[r][3] = 1;
+                d[r][12] = 1;
+                d[r][13] = 1;
+            }
+            renderAllCells('16x16');
+        }
+
+        /**
+         * 載入 8x16 範例符號：「電池圖示」
+         */
+        function loadPreset8() {
+            clearGrid('8x16');
+            const d = grids['8x16'].data;
+            // 電池正極凸起 (row 2, col 3~4)
+            d[2][3] = 1; d[2][4] = 1;
+            // 電池外框 (row 3~13, col 1~6)
+            for (let c = 1; c <= 6; c++) {
+                d[3][c] = 1;
+                d[13][c] = 1;
+            }
+            for (let r = 3; r <= 13; r++) {
+                d[r][1] = 1;
+                d[r][6] = 1;
+            }
+            // 內部電量格 (row 6~11, col 3~4)
+            for (let r = 6; r <= 11; r++) {
+                if (r === 8) continue; // 留一條間隔
+                d[r][3] = 1;
+                d[r][4] = 1;
+            }
+            renderAllCells('8x16');
+        }
+
+        /**
+         * 一鍵複製文字框內容 (相容 iframe 環境)
+         */
+        function copyCode(textareaId, btnId) {
+            const textarea = document.getElementById(textareaId);
+            const btn = document.getElementById(btnId);
+            const labelSpan = btn.querySelector('span');
+            const originalText = labelSpan.textContent;
+
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+
+            try {
+                document.execCommand('copy');
+                labelSpan.textContent = '已複製！';
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+                setTimeout(() => {
+                    labelSpan.textContent = originalText;
+                    btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                }, 1500);
+            } catch (err) {
+                labelSpan.textContent = '複製失敗';
+                setTimeout(() => { labelSpan.textContent = originalText; }, 1500);
+            }
+        }
+
+        /**
+         * 深淺色模式切換
+         */
+        const themeToggle = document.getElementById('themeToggle');
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        // 頁面載入後初始化兩個網格並載入預設範例
+        window.addEventListener('DOMContentLoaded', () => {
+            initGridDOM('16x16');
+            initGridDOM('8x16');
+            loadPreset16();
+            loadPreset8();
+        });
+    </script>
+</body>
+</html>
