@@ -1,0 +1,14 @@
+﻿@model IEnumerable<prj41343131BS.Models.Product>
+
+@{
+    ViewBag.Title = "學號:41343131***首頁";
+}
+
+<h2>學號:41343131-暢銷好書</h2>
+
+<div class="row">
+    @foreach (var item in Model)
+    {
+        @Html.Partial("_ColPartial", item)
+    }
+</div>
