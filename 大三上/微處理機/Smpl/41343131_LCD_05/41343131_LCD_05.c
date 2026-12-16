@@ -189,7 +189,7 @@ void SEG_off()
   }
 };
 
-// This function made by AI at 2026 12/09
+// This function made by AI(Gemini Hydrogen) at 2026 12/09
 uint32_t Get_Simple_Random_Seed(void)
 {
   uint32_t seed = 0;
@@ -441,12 +441,13 @@ const unsigned char ARRHEX_ICON_4x4[2][4] = {
 };
 
 // LCD set bit full black 128x64
+// This function made by AI(Gemini Hydrogen) at 2026 12/16
 void set_all_pannal(void)
 {
   unsigned char page, col;
   for (page = 0; page < 8; page++)
   {
-    for (col = 2; col < 130; col++) // 對應你程式中的有效顯示欄位 2~129
+    for (col = 2; col < 130; col++)
     {
       SetPACA(page, col);
       WriteData(0xFF);
