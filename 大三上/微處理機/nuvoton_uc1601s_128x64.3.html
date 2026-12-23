@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新唐 UC1601s 128×64 LCD 字模產生器 (離線版)</title>
+    <style>
+        /* === CSS 變數：淺色模式 === */
+        :root {
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-header: rgba(255, 255, 255, 0.88);
+            --bg-card-head: rgba(248, 250, 252, 0.7);
+            --bg-grid-wrap: #f1f5f9;
+            --bg-btn-neutral: #f1f5f9;
+            --bg-btn-neutral-hover: #e2e8f0;
+            --bg-cell-off: #ffffff;
+            --bg-cell-off-hover: #f1f5f9;
+            --bg-textarea: #0f172a;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --text-label: #334155;
+            --text-textarea: #34d399;
+            --border-main: #e2e8f0;
+            --border-grid: #cbd5e1;
+            --border-textarea: #334155;
+
+            --amber-tag-bg: #fffbeb;
+            --amber-tag-text: #92400e;
+            --amber-tag-border: #fde68a;
+
+            --blue-badge-bg: #dbeafe;
+            --blue-badge-text: #1d4ed8;
+            --blue-soft-bg: #eff6ff;
+            --blue-soft-hover: #dbeafe;
+            --blue-solid: #2563eb;
+            --blue-solid-hover: #1d4ed8;
+
+            --indigo-badge-bg: #e0e7ff;
+            --indigo-badge-text: #4338ca;
+            --indigo-soft-bg: #eef2ff;
+            --indigo-soft-hover: #e0e7ff;
+            --indigo-solid: #4f46e5;
+            --indigo-solid-hover: #4338ca;
+
+            --teal-badge-bg: #ccfbf1;
+            --teal-badge-text: #0f766e;
+            --teal-soft-bg: #f0fdfa;
+            --teal-soft-hover: #ccfbf1;
+            --teal-solid: #0d9488;
+            --teal-solid-hover: #0f766e;
+
+            --amber-badge-bg: #fef3c7;
+            --amber-badge-text: #92400e;
+            --amber-soft-bg: #fffbeb;
+            --amber-soft-hover: #fef3c7;
+            --amber-solid: #d97706;
+            --amber-solid-hover: #b45309;
+            --amber-cell-on: #f59e0b;
+
+            --danger-hover-bg: #ffe4e6;
+            --danger-hover-text: #be123c;
+            --emerald-solid: #059669;
+            --emerald-solid-hover: #047857;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+        }
+
+        /* === CSS 變數：深色模式 === */
+        html.dark {
+            --bg-body: #020617;
+            --bg-card: #0f172a;
+            --bg-header: rgba(15, 23, 42, 0.88);
+            --bg-card-head: rgba(15, 23, 42, 0.6);
+            --bg-grid-wrap: #020617;
+            --bg-btn-neutral: #1e293b;
+            --bg-btn-neutral-hover: #334155;
+            --bg-cell-off: #1e293b;
+            --bg-cell-off-hover: #334155;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-label: #cbd5e1;
+            --border-main: #1e293b;
+            --border-grid: #334155;
+
+            --amber-tag-bg: rgba(69, 26, 3, 0.5);
+            --amber-tag-text: #fcd34d;
+            --amber-tag-border: rgba(146, 64, 14, 0.6);
+
+            --blue-badge-bg: #172554;
+            --blue-badge-text: #93c5fd;
+            --blue-soft-bg: rgba(23, 37, 84, 0.6);
+            --blue-soft-hover: rgba(30, 58, 138, 0.6);
+            --blue-solid: #3b82f6;
+            --blue-solid-hover: #2563eb;
+
+            --indigo-badge-bg: #1e1b4b;
+            --indigo-badge-text: #a5b4fc;
+            --indigo-soft-bg: rgba(30, 27, 75, 0.6);
+            --indigo-soft-hover: rgba(49, 46, 129, 0.6);
+            --indigo-solid: #6366f1;
+            --indigo-solid-hover: #4f46e5;
+
+            --teal-badge-bg: #042f2e;
+            --teal-badge-text: #5eead4;
+            --teal-soft-bg: rgba(4, 47, 46, 0.6);
+            --teal-soft-hover: rgba(19, 78, 74, 0.6);
+            --teal-solid: #14b8a6;
+            --teal-solid-hover: #0d9488;
+
+            --amber-badge-bg: #451a03;
+            --amber-badge-text: #fcd34d;
+            --amber-soft-bg: rgba(69, 26, 3, 0.6);
+            --amber-soft-hover: rgba(120, 53, 15, 0.6);
+
+            --danger-hover-bg: rgba(76, 5, 25, 0.6);
+            --danger-hover-text: #fda4af;
+        }
+
+        /* === 基礎重設 === */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+            line-height: 1.5;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .font-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        /* === 頂部導覽列 === */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background-color: var(--bg-header);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-main);
+        }
+        .header-inner {
+            max-width: 72rem;
+            margin: 0 auto;
+            padding: 1rem 1.25rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .brand-logo {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.75rem;
+            background-color: #2563eb;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1rem;
+            box-shadow: var(--shadow-sm);
+            flex-shrink: 0;
+        }
+        .brand-title {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .brand-sub {
+            margin: 0.1rem 0 0;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .divider-hint {
+            display: none;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.375rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            background-color: var(--amber-tag-bg);
+            color: var(--amber-tag-text);
+            border: 1px solid var(--amber-tag-border);
+        }
+        .divider-line-sample {
+            width: 0.625rem;
+            height: 2px;
+            background-color: #f59e0b;
+            display: inline-block;
+        }
+        .theme-btn {
+            padding: 0.6rem;
+            border-radius: 0.75rem;
+            border: none;
+            cursor: pointer;
+            background-color: var(--bg-btn-neutral);
+            color: var(--text-label);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease;
+        }
+        .theme-btn:hover {
+            background-color: var(--bg-btn-neutral-hover);
+        }
+        .theme-btn svg {
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+        #sunIcon { display: none; }
+        #moonIcon { display: block; }
+        html.dark #sunIcon { display: block; }
+        html.dark #moonIcon { display: none; }
+
+        /* === 主內容區 === */
+        .main-container {
+            max-width: 72rem;
+            margin: 0 auto;
+            padding: 2rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-main);
+            border-radius: 1rem;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-main);
+            background-color: var(--bg-card-head);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+        .card-title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+        }
+        .card-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+        .card-fn {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .badge {
+            padding: 0.25rem 0.625rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-blue { background-color: var(--blue-badge-bg); color: var(--blue-badge-text); }
+        .badge-indigo { background-color: var(--indigo-badge-bg); color: var(--indigo-badge-text); }
+        .badge-teal { background-color: var(--teal-badge-bg); color: var(--teal-badge-text); }
+        .badge-amber { background-color: var(--amber-badge-bg); color: var(--amber-badge-text); }
+
+        .card-body {
+            padding: 1.5rem;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+        .col-left {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .col-right {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        /* === 工具列與按鈕 === */
+        .toolbar {
+            width: 100%;
+            max-width: 380px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .toolbar-narrow {
+            max-width: 340px;
+        }
+        .btn-group {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        .shift-group {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .btn {
+            border: none;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            padding: 0.375rem 0.75rem;
+            border-radius: 0.5rem;
+            background-color: var(--bg-btn-neutral);
+            color: var(--text-main);
+            transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+        }
+        .btn:hover {
+            background-color: var(--bg-btn-neutral-hover);
+        }
+        .btn-danger:hover {
+            background-color: var(--danger-hover-bg);
+            color: var(--danger-hover-text);
+        }
+        .btn-shift {
+            padding: 0.375rem 0.5rem;
+        }
+        .btn-preset-blue { background-color: var(--blue-soft-bg); color: var(--blue-badge-text); }
+        .btn-preset-blue:hover { background-color: var(--blue-soft-hover); }
+        .btn-preset-indigo { background-color: var(--indigo-soft-bg); color: var(--indigo-badge-text); }
+        .btn-preset-indigo:hover { background-color: var(--indigo-soft-hover); }
+        .btn-preset-teal { background-color: var(--teal-soft-bg); color: var(--teal-badge-text); }
+        .btn-preset-teal:hover { background-color: var(--teal-soft-hover); }
+        .btn-preset-amber { background-color: var(--amber-soft-bg); color: var(--amber-badge-text); }
+        .btn-preset-amber:hover { background-color: var(--amber-soft-hover); }
+
+        /* === 像素網格 === */
+        .grid-wrapper {
+            padding: 0.75rem;
+            border-radius: 0.75rem;
+            background-color: var(--bg-grid-wrap);
+            border: 1px solid var(--border-main);
+            box-shadow: var(--shadow-inner);
+            max-width: 100%;
+            overflow-x: auto;
+        }
+        .pixel-grid {
+            display: grid;
+            border-top: 1px solid var(--border-grid);
+            border-left: 1px solid var(--border-grid);
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .pixel-cell {
+            border-right: 1px solid var(--border-grid);
+            border-bottom: 1px solid var(--border-grid);
+            cursor: pointer;
+            background-color: var(--bg-cell-off);
+            transition: background-color 0.08s ease;
+        }
+        .pixel-cell:hover {
+            background-color: var(--bg-cell-off-hover);
+        }
+        .pixel-cell.active-blue { background-color: var(--blue-solid); }
+        .pixel-cell.active-indigo { background-color: var(--indigo-solid); }
+        .pixel-cell.active-teal { background-color: var(--teal-solid); }
+        .pixel-cell.active-amber { background-color: var(--amber-cell-on); }
+
+        .cell-16x16 { width: 1.25rem; height: 1.25rem; }
+        .cell-8x16 { width: 1.75rem; height: 1.5rem; }
+        .cell-8x8 { width: 1.75rem; height: 1.75rem; }
+        .cell-4x4 { width: 2.75rem; height: 2.75rem; }
+
+        .page-divider {
+            border-bottom: 2px solid #f59e0b !important;
+        }
+
+        /* === 圖例 === */
+        .legend {
+            margin-top: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        .legend-box {
+            width: 0.875rem;
+            height: 0.875rem;
+            border-radius: 0.25rem;
+            display: inline-block;
+        }
+        .legend-off {
+            background-color: var(--bg-cell-off);
+            border: 1px solid var(--border-grid);
+        }
+        .legend-blue { background-color: var(--blue-solid); }
+        .legend-indigo { background-color: var(--indigo-solid); }
+        .legend-teal { background-color: var(--teal-solid); }
+        .legend-amber { background-color: var(--amber-cell-on); }
+
+        /* === 輸出區 === */
+        .output-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            gap: 0.5rem;
+        }
+        .output-label {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-label);
+        }
+        .copy-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.45rem 0.875rem;
+            border-radius: 0.75rem;
+            border: none;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #ffffff;
+            box-shadow: var(--shadow-sm);
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .copy-btn:active {
+            transform: scale(0.95);
+        }
+        .copy-btn svg {
+            width: 1rem;
+            height: 1rem;
+        }
+        .copy-blue { background-color: #2563eb; }
+        .copy-blue:hover { background-color: #1d4ed8; }
+        .copy-indigo { background-color: #4f46e5; }
+        .copy-indigo:hover { background-color: #4338ca; }
+        .copy-teal { background-color: #0d9488; }
+        .copy-teal:hover { background-color: #0f766e; }
+        .copy-amber { background-color: #d97706; }
+        .copy-amber:hover { background-color: #b45309; }
+        .copy-success {
+            background-color: var(--emerald-solid) !important;
+        }
+        .copy-success:hover {
+            background-color: var(--emerald-solid-hover) !important;
+        }
+
+        .code-textarea {
+            width: 100%;
+            flex: 1;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            font-size: 0.8rem;
+            line-height: 1.6;
+            background-color: var(--bg-textarea);
+            color: var(--text-textarea);
+            border: 1px solid var(--border-textarea);
+            resize: vertical;
+            outline: none;
+        }
+        .code-textarea:focus {
+            box-shadow: 0 0 0 2px #3b82f6;
+        }
+        .output-note {
+            margin: 0.5rem 0 0;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .code-inline {
+            color: #d97706;
+        }
+        html.dark .code-inline {
+            color: #fbbf24;
+        }
+
+        /* === 響應式斷點 === */
+        @media (min-width: 640px) {
+            .header-inner { padding: 1rem 1.5rem; }
+            .main-container { padding: 2rem 1.5rem; }
+            .brand-title { font-size: 1.25rem; }
+            .cell-16x16 { width: 1.5rem; height: 1.5rem; }
+            .cell-8x16 { width: 2rem; height: 1.5rem; }
+            .cell-8x8 { width: 2rem; height: 2rem; }
+            .cell-4x4 { width: 3rem; height: 3rem; }
+            .code-textarea { font-size: 0.875rem; }
+        }
+        @media (min-width: 768px) {
+            .divider-hint { display: inline-flex; }
+        }
+        @media (min-width: 1024px) {
+            .card-body {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 頂部導覽列 -->
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-logo font-mono">LCD</div>
+                <div>
+                    <h1 class="brand-title">新唐 UC1601s 字模產生器</h1>
+                    <p class="brand-sub">垂直取模 · 最上方為 LSB (Bit 0) · 支援點擊與拖曳繪製（完全離線版）</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <span class="divider-hint">
+                    <span class="divider-line-sample"></span>
+                    橘線為上下 Page 分界 (Row 0~7 / 8~15)
+                </span>
+
+                <button id="themeToggle" type="button" class="theme-btn" title="切換深色/淺色模式">
+                    <svg id="sunIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <svg id="moonIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區：包含四個區塊 -->
+    <main class="main-container">
+
+        <!-- ================= 第一區塊：16 x 16 ================= -->
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <span class="badge badge-blue">區塊一</span>
+                    <h2 class="card-title">16 × 16 點陣字模（中文字 / 大圖示 · 共 32 Bytes）</h2>
+                </div>
+                <span class="card-fn font-mono">適用函式：LCD_write_16x16()</span>
+            </div>
+
+            <div class="card-body">
+                <div class="col-left">
+                    <div class="toolbar">
+                        <div class="btn-group">
+                            <button onclick="clearGrid('16x16')" class="btn btn-danger">清除</button>
+                            <button onclick="invertGrid('16x16')" class="btn">反白</button>
+                            <button onclick="loadPreset16()" class="btn btn-preset-blue">範例字「中」</button>
+                        </div>
+                        <div class="shift-group" title="平移圖形">
+                            <button onclick="shiftGrid('16x16', -1, 0)" class="btn btn-shift font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('16x16', 1, 0)" class="btn btn-shift font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('16x16', 0, -1)" class="btn btn-shift font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('16x16', 0, 1)" class="btn btn-shift font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <div class="grid-wrapper">
+                        <div id="grid-16x16" class="pixel-grid" style="grid-template-columns: repeat(16, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <div class="legend">
+                        <span class="legend-item"><span class="legend-box legend-off"></span>狀態 0（滅）</span>
+                        <span class="legend-item"><span class="legend-box legend-blue"></span>狀態 1（亮）</span>
+                    </div>
+                </div>
+
+                <div class="col-right">
+                    <div class="output-header">
+                        <label for="output-16x16" class="output-label">C 語言陣列輸出（Hex）</label>
+                        <button id="copy-btn-16x16" onclick="copyCode('output-16x16', 'copy-btn-16x16')" class="copy-btn copy-blue">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-16x16" readonly rows="11" class="code-textarea font-mono"></textarea>
+                    <p class="output-note">排列順序：前 16 Bytes 為上半部（Page 0），後 16 Bytes 為下半部（Page 1），皆由左至右掃描。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 第二區塊：8 x 16 ================= -->
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <span class="badge badge-indigo">區塊二</span>
+                    <h2 class="card-title">8 × 16 點陣字模（自訂半形符號 / 狀態圖示 · 共 16 Bytes）</h2>
+                </div>
+                <span class="card-fn font-mono">適用函式：LCD_write_8x16()</span>
+            </div>
+
+            <div class="card-body">
+                <div class="col-left">
+                    <div class="toolbar toolbar-narrow">
+                        <div class="btn-group">
+                            <button onclick="clearGrid('8x16')" class="btn btn-danger">清除</button>
+                            <button onclick="invertGrid('8x16')" class="btn">反白</button>
+                            <button onclick="loadPreset8x16()" class="btn btn-preset-indigo">範例「電池」</button>
+                        </div>
+                        <div class="shift-group" title="平移圖形">
+                            <button onclick="shiftGrid('8x16', -1, 0)" class="btn btn-shift font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('8x16', 1, 0)" class="btn btn-shift font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('8x16', 0, -1)" class="btn btn-shift font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('8x16', 0, 1)" class="btn btn-shift font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <div class="grid-wrapper">
+                        <div id="grid-8x16" class="pixel-grid" style="grid-template-columns: repeat(8, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <div class="legend">
+                        <span class="legend-item"><span class="legend-box legend-off"></span>狀態 0（滅）</span>
+                        <span class="legend-item"><span class="legend-box legend-indigo"></span>狀態 1（亮）</span>
+                    </div>
+                </div>
+
+                <div class="col-right">
+                    <div class="output-header">
+                        <label for="output-8x16" class="output-label">C 語言陣列輸出（Hex）</label>
+                        <button id="copy-btn-8x16" onclick="copyCode('output-8x16', 'copy-btn-8x16')" class="copy-btn copy-indigo">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-8x16" readonly rows="11" class="code-textarea font-mono"></textarea>
+                    <p class="output-note">排列順序：前 8 Bytes 為上半部（Page 0），後 8 Bytes 為下半部（Page 1），皆由左至右掃描。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 第三區塊：8 x 8 ================= -->
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <span class="badge badge-teal">區塊三</span>
+                    <h2 class="card-title">8 × 8 點陣字模（單 Page 小圖示 / 磚塊 · 共 8 Bytes）</h2>
+                </div>
+                <span class="card-fn font-mono">適用函式：LCD_write_8x8()</span>
+            </div>
+
+            <div class="card-body">
+                <div class="col-left">
+                    <div class="toolbar toolbar-narrow">
+                        <div class="btn-group">
+                            <button onclick="clearGrid('8x8')" class="btn btn-danger">清除</button>
+                            <button onclick="invertGrid('8x8')" class="btn">反白</button>
+                            <button onclick="loadPreset8x8()" class="btn btn-preset-teal">範例「笑臉」</button>
+                        </div>
+                        <div class="shift-group" title="平移圖形">
+                            <button onclick="shiftGrid('8x8', -1, 0)" class="btn btn-shift font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('8x8', 1, 0)" class="btn btn-shift font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('8x8', 0, -1)" class="btn btn-shift font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('8x8', 0, 1)" class="btn btn-shift font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <div class="grid-wrapper">
+                        <div id="grid-8x8" class="pixel-grid" style="grid-template-columns: repeat(8, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <div class="legend">
+                        <span class="legend-item"><span class="legend-box legend-off"></span>狀態 0（滅）</span>
+                        <span class="legend-item"><span class="legend-box legend-teal"></span>狀態 1（亮）</span>
+                    </div>
+                </div>
+
+                <div class="col-right">
+                    <div class="output-header">
+                        <label for="output-8x8" class="output-label">C 語言陣列輸出（Hex）</label>
+                        <button id="copy-btn-8x8" onclick="copyCode('output-8x8', 'copy-btn-8x8')" class="copy-btn copy-teal">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-8x8" readonly rows="8" class="code-textarea font-mono"></textarea>
+                    <p class="output-note">排列順序：單一 Page（Row 0~7，最上方為 Bit 0），由左至右掃描共 8 Bytes。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 第四區塊：4 x 4 ================= -->
+        <section class="card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <span class="badge badge-amber">區塊四</span>
+                    <h2 class="card-title">4 × 4 點陣字模（16×32 微型網格 / 貪吃蛇 / 子彈 · 共 4 Bytes）</h2>
+                </div>
+                <span class="card-fn font-mono">適用函式：LCD_write_4x4() / LCD_write_4x4_safe()</span>
+            </div>
+
+            <div class="card-body">
+                <div class="col-left">
+                    <div class="toolbar toolbar-narrow">
+                        <div class="btn-group">
+                            <button onclick="clearGrid('4x4')" class="btn btn-danger">清除</button>
+                            <button onclick="invertGrid('4x4')" class="btn">反白</button>
+                            <button onclick="loadPreset4x4()" class="btn btn-preset-amber">範例「菱形」</button>
+                        </div>
+                        <div class="shift-group" title="平移圖形">
+                            <button onclick="shiftGrid('4x4', -1, 0)" class="btn btn-shift font-mono" title="上移">↑</button>
+                            <button onclick="shiftGrid('4x4', 1, 0)" class="btn btn-shift font-mono" title="下移">↓</button>
+                            <button onclick="shiftGrid('4x4', 0, -1)" class="btn btn-shift font-mono" title="左移">←</button>
+                            <button onclick="shiftGrid('4x4', 0, 1)" class="btn btn-shift font-mono" title="右移">→</button>
+                        </div>
+                    </div>
+
+                    <div class="grid-wrapper">
+                        <div id="grid-4x4" class="pixel-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+                    </div>
+
+                    <div class="legend">
+                        <span class="legend-item"><span class="legend-box legend-off"></span>狀態 0（滅）</span>
+                        <span class="legend-item"><span class="legend-box legend-amber"></span>狀態 1（亮）</span>
+                    </div>
+                </div>
+
+                <div class="col-right">
+                    <div class="output-header">
+                        <label for="output-4x4" class="output-label">C 語言陣列輸出（Hex · 低 4 bits 有效）</label>
+                        <button id="copy-btn-4x4" onclick="copyCode('output-4x4', 'copy-btn-4x4')" class="copy-btn copy-amber">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>複製陣列</span>
+                        </button>
+                    </div>
+                    <textarea id="output-4x4" readonly rows="8" class="code-textarea font-mono"></textarea>
+                    <p class="output-note">排列順序：Row 0~3 對應 Bit 0~Bit 3（值域 0x00 ~ 0x0F），由左至右掃描共 4 Bytes；若 <code class="font-mono code-inline">x</code> 為奇數，函式會自動左移 4 bits。</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const grids = {
+            '16x16': {
+                rows: 16,
+                cols: 16,
+                cellSizeClass: 'cell-16x16',
+                hasPageDivider: true,
+                data: Array.from({ length: 16 }, () => Array(16).fill(0)),
+                activeClass: 'active-blue'
+            },
+            '8x16': {
+                rows: 16,
+                cols: 8,
+                cellSizeClass: 'cell-8x16',
+                hasPageDivider: true,
+                data: Array.from({ length: 16 }, () => Array(8).fill(0)),
+                activeClass: 'active-indigo'
+            },
+            '8x8': {
+                rows: 8,
+                cols: 8,
+                cellSizeClass: 'cell-8x8',
+                hasPageDivider: false,
+                data: Array.from({ length: 8 }, () => Array(8).fill(0)),
+                activeClass: 'active-teal'
+            },
+            '4x4': {
+                rows: 4,
+                cols: 4,
+                cellSizeClass: 'cell-4x4',
+                hasPageDivider: false,
+                data: Array.from({ length: 4 }, () => Array(4).fill(0)),
+                activeClass: 'active-amber'
+            }
+        };
+
+        let isDrawing = false;
+        let drawMode = 1;
+        let activeGridKey = null;
+
+        window.addEventListener('mouseup', () => { isDrawing = false; activeGridKey = null; });
+        window.addEventListener('touchend', () => { isDrawing = false; activeGridKey = null; });
+
+        function initGridDOM(key) {
+            const cfg = grids[key];
+            const container = document.getElementById(`grid-${key}`);
+            container.innerHTML = '';
+
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    const dividerClass = (cfg.hasPageDivider && r === 7) ? 'page-divider' : '';
+                    cell.className = `pixel-cell ${cfg.cellSizeClass} ${dividerClass}`;
+
+                    cell.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        isDrawing = true;
+                        activeGridKey = key;
+                        drawMode = cfg.data[r][c] === 1 ? 0 : 1;
+                        setCellState(key, r, c, drawMode);
+                        updateHexOutput(key);
+                    });
+
+                    cell.addEventListener('mouseenter', () => {
+                        if (isDrawing && activeGridKey === key) {
+                            setCellState(key, r, c, drawMode);
+                            updateHexOutput(key);
+                        }
+                    });
+
+                    container.appendChild(cell);
+                }
+            }
+
+            container.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target && target.dataset.row !== undefined) {
+                    const r = parseInt(target.dataset.row, 10);
+                    const c = parseInt(target.dataset.col, 10);
+                    isDrawing = true;
+                    activeGridKey = key;
+                    drawMode = cfg.data[r][c] === 1 ? 0 : 1;
+                    setCellState(key, r, c, drawMode);
+                    updateHexOutput(key);
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (!isDrawing || activeGridKey !== key) return;
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target && target.dataset.row !== undefined && container.contains(target)) {
+                    const r = parseInt(target.dataset.row, 10);
+                    const c = parseInt(target.dataset.col, 10);
+                    setCellState(key, r, c, drawMode);
+                    updateHexOutput(key);
+                }
+            }, { passive: true });
+        }
+
+        function setCellState(key, r, c, val) {
+            const cfg = grids[key];
+            if (cfg.data[r][c] === val) return;
+            cfg.data[r][c] = val;
+
+            const container = document.getElementById(`grid-${key}`);
+            const cell = container.children[r * cfg.cols + c];
+            cell.classList.toggle(cfg.activeClass, val === 1);
+        }
+
+        function renderAllCells(key) {
+            const cfg = grids[key];
+            const container = document.getElementById(`grid-${key}`);
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const cell = container.children[r * cfg.cols + c];
+                    cell.classList.toggle(cfg.activeClass, cfg.data[r][c] === 1);
+                }
+            }
+            updateHexOutput(key);
+        }
+
+        function updateHexOutput(key) {
+            const cfg = grids[key];
+            const textarea = document.getElementById(`output-${key}`);
+
+            if (key === '16x16' || key === '8x16') {
+                const upperBytes = [];
+                const lowerBytes = [];
+
+                for (let c = 0; c < cfg.cols; c++) {
+                    let topByte = 0;
+                    let bottomByte = 0;
+
+                    for (let bit = 0; bit < 8; bit++) {
+                        if (cfg.data[bit][c] === 1) topByte |= (1 << bit);
+                        if (cfg.data[bit + 8][c] === 1) bottomByte |= (1 << bit);
+                    }
+
+                    upperBytes.push('0x' + topByte.toString(16).toUpperCase().padStart(2, '0'));
+                    lowerBytes.push('0x' + bottomByte.toString(16).toUpperCase().padStart(2, '0'));
+                }
+
+                if (key === '16x16') {
+                    textarea.value =
+`// 16x16 自訂字模 (UC1601s 垂直取模, 上方為 LSB)
+const unsigned char Custom_16x16[32] = {
+    // 上半部 Page (Row 0~7, 左至右)
+    ${upperBytes.slice(0, 8).join(', ')},
+    ${upperBytes.slice(8, 16).join(', ')},
+    // 下半部 Page (Row 8~15, 左至右)
+    ${lowerBytes.slice(0, 8).join(', ')},
+    ${lowerBytes.slice(8, 16).join(', ')}
+};`;
+                } else {
+                    textarea.value =
+`// 8x16 自訂符號 (UC1601s 垂直取模, 上方為 LSB)
+const unsigned char Custom_8x16[16] = {
+    // 上半部 Page (Row 0~7, 左至右)
+    ${upperBytes.join(', ')},
+    // 下半部 Page (Row 8~15, 左至右)
+    ${lowerBytes.join(', ')}
+};`;
+                }
+            } else if (key === '8x8') {
+                const bytes = [];
+                for (let c = 0; c < cfg.cols; c++) {
+                    let byteVal = 0;
+                    for (let bit = 0; bit < 8; bit++) {
+                        if (cfg.data[bit][c] === 1) byteVal |= (1 << bit);
+                    }
+                    bytes.push('0x' + byteVal.toString(16).toUpperCase().padStart(2, '0'));
+                }
+
+                textarea.value =
+`// 8x8 自訂小圖示 (單一 Page, 上方為 Bit 0, 下方為 Bit 7)
+const unsigned char Custom_8x8[8] = {
+    // Row 0~7 (左至右)
+    ${bytes.join(', ')}
+};`;
+            } else if (key === '4x4') {
+                const bytes = [];
+                for (let c = 0; c < cfg.cols; c++) {
+                    let nibbleVal = 0;
+                    for (let bit = 0; bit < 4; bit++) {
+                        if (cfg.data[bit][c] === 1) nibbleVal |= (1 << bit);
+                    }
+                    bytes.push('0x' + nibbleVal.toString(16).toUpperCase().padStart(2, '0'));
+                }
+
+                textarea.value =
+`// 4x4 自訂微圖示 (低 4 bits 有效: 0x00~0x0F, 適用 LCD_write_4x4 / 4x4_safe)
+const unsigned char Custom_4x4[4] = {
+    // Row 0~3 對應 Bit 0~3 (左至右)
+    ${bytes.join(', ')}
+};`;
+            }
+        }
+
+        function clearGrid(key) {
+            const cfg = grids[key];
+            for (let r = 0; r < cfg.rows; r++) cfg.data[r].fill(0);
+            renderAllCells(key);
+        }
+
+        function invertGrid(key) {
+            const cfg = grids[key];
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    cfg.data[r][c] = cfg.data[r][c] === 1 ? 0 : 1;
+                }
+            }
+            renderAllCells(key);
+        }
+
+        function shiftGrid(key, dr, dc) {
+            const cfg = grids[key];
+            const next = Array.from({ length: cfg.rows }, () => Array(cfg.cols).fill(0));
+            for (let r = 0; r < cfg.rows; r++) {
+                for (let c = 0; c < cfg.cols; c++) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (nr >= 0 && nr < cfg.rows && nc >= 0 && nc < cfg.cols) {
+                        next[nr][nc] = cfg.data[r][c];
+                    }
+                }
+            }
+            cfg.data = next;
+            renderAllCells(key);
+        }
+
+        function loadPreset16() {
+            clearGrid('16x16');
+            const d = grids['16x16'].data;
+            for (let r = 1; r <= 14; r++) { d[r][7] = 1; d[r][8] = 1; }
+            for (let c = 2; c <= 13; c++) { d[4][c] = 1; d[10][c] = 1; }
+            for (let r = 4; r <= 10; r++) { d[r][2] = 1; d[r][3] = 1; d[r][12] = 1; d[r][13] = 1; }
+            renderAllCells('16x16');
+        }
+
+        function loadPreset8x16() {
+            clearGrid('8x16');
+            const d = grids['8x16'].data;
+            d[2][3] = 1; d[2][4] = 1;
+            for (let c = 1; c <= 6; c++) { d[3][c] = 1; d[13][c] = 1; }
+            for (let r = 3; r <= 13; r++) { d[r][1] = 1; d[r][6] = 1; }
+            for (let r = 6; r <= 11; r++) { if (r === 8) continue; d[r][3] = 1; d[r][4] = 1; }
+            renderAllCells('8x16');
+        }
+
+        function loadPreset8x8() {
+            clearGrid('8x8');
+            const d = grids['8x8'].data;
+            for (let i = 2; i <= 5; i++) { d[0][i] = 1; d[7][i] = 1; d[i][0] = 1; d[i][7] = 1; }
+            d[1][1] = 1; d[1][6] = 1; d[6][1] = 1; d[6][6] = 1;
+            d[2][2] = 1; d[2][5] = 1;
+            d[4][2] = 1; d[5][3] = 1; d[5][4] = 1; d[4][5] = 1;
+            renderAllCells('8x8');
+        }
+
+        function loadPreset4x4() {
+            clearGrid('4x4');
+            const d = grids['4x4'].data;
+            d[0][1] = 1; d[0][2] = 1;
+            d[1][0] = 1; d[1][1] = 1; d[1][2] = 1; d[1][3] = 1;
+            d[2][0] = 1; d[2][1] = 1; d[2][2] = 1; d[2][3] = 1;
+            d[3][1] = 1; d[3][2] = 1;
+            renderAllCells('4x4');
+        }
+
+        function copyCode(textareaId, btnId) {
+            const textarea = document.getElementById(textareaId);
+            const btn = document.getElementById(btnId);
+            const labelSpan = btn.querySelector('span');
+            const originalText = labelSpan.textContent;
+
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+
+            try {
+                document.execCommand('copy');
+                labelSpan.textContent = '已複製！';
+                btn.classList.add('copy-success');
+                setTimeout(() => {
+                    labelSpan.textContent = originalText;
+                    btn.classList.remove('copy-success');
+                }, 1500);
+            } catch (err) {
+                labelSpan.textContent = '複製失敗';
+                setTimeout(() => { labelSpan.textContent = originalText; }, 1500);
+            }
+        }
+
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initGridDOM('16x16');
+            initGridDOM('8x16');
+            initGridDOM('8x8');
+            initGridDOM('4x4');
+
+            loadPreset16();
+            loadPreset8x16();
+            loadPreset8x8();
+            loadPreset4x4();
+        });
+    </script>
+</body>
+</html>
